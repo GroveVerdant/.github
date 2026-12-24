@@ -1,0 +1,93 @@
+name: Commit embed
+
+on:
+  workflow_call:
+    inputs:
+      cor:
+        description: "Cor do embed em decimal (padrao: 1868647 = #1C8367)"
+        type: number
+        required: false
+        default: 1868647
+      titulo:
+        description: "Titulo opcional exibido antes do nome do repositorio"
+        type: string
+        required: false
+        default: ""
+    secrets:
+      DISCORD_COMMIT_WEBHOOK:
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  embed:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@v7
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_COMMIT_WEBHOOK }}
+          COR: ${{ inputs.cor }}
+          TITULO: ${{ inputs.titulo }}
+        with:
+          script: |
+            const cor = Number(process.env.COR) || 1868647;
+            const branch = context.ref.replace('refs/heads/', '');
+            const todos = context.payload.commits ?? [];
+            const commits = todos.slice(0, 10);
+            const prefixo = process.env.TITULO ? `${process.env.TITULO} · ` : '';
+
+            async function enviar(embed) {
+              const resp = await fetch(process.env.WEBHOOK, {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({
+                  embeds: [embed],
+                  allowed_mentions: { parse: [] },
+                }),
+              });
+              if (!resp.ok) {
+                throw new Error(`Discord ${resp.status}: ${await resp.text()}`);
+              }
+            }
+
+            for (const commit of commits) {
+              const sha = commit.id.slice(0, 7);
+              const autor = commit.author?.username ?? commit.author?.name ?? 'unknown';
+              const linha = (commit.message || '')
+                .split('\n')[0]
+                .replace(/[`*_~]/g, '')
+                .slice(0, 300);
+              const arquivos = [
+                ...(commit.added ?? []),
+                ...(commit.modified ?? []),
+                ...(commit.removed ?? []),
+              ].length;
+
+              const embed = {
+                title: `📦 ${prefixo}${context.repo.repo} · ${branch}`,
+                color: cor,
+                description: `\`${sha}\` ${linha}`,
+                fields: [
+                  { name: 'Autor', value: `[${autor}](https://github.com/${autor})`, inline: true },
+                  { name: 'Commit', value: `[${sha}](${commit.url})`, inline: true },
+                  { name: 'Arquivos', value: String(arquivos), inline: true },
+                ],
+                footer: { text: 'GroveVerdant · push' },
+                timestamp: commit.timestamp,
+              };
+              if (commit.author?.username) {
+                embed.thumbnail = { url: `https://github.com/${commit.author.username}.png` };
+              }
+              await enviar(embed);
+            }
+
+            if (todos.length > commits.length) {
+              await enviar({
+                title: `📦 ${prefixo}${context.repo.repo} · ${branch}`,
+                color: cor,
+                description: `… e mais ${todos.length - commits.length} commit(s) neste push.`,
+                footer: { text: 'GroveVerdant · push' },
+                timestamp: new Date().toISOString(),
+              });
+            }
