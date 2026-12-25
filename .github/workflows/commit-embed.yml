@@ -88,8 +88,8 @@ jobs:
                 description: `\`${sha}\` ${linha}\n`,
                 color: cor,
                 fields: [
-                  { name: 'Autor:', value: autor, inline: true },
-                  { name: 'Comit:', value: sha, inline: true },
+                  { name: 'Autor:', value: `[${autor}](https://github.com/${autor})`, inline: true },
+                  { name: 'Comit:', value: `[${sha}](${commit.url})`, inline: true },
                   { name: 'Arquivos:', value: String(arquivos), inline: true },
                 ],
                 footer: {
