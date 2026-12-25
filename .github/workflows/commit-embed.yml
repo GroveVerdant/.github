@@ -45,6 +45,7 @@ jobs:
             const commits = todos.slice(0, 10);
             const prefixo = process.env.TITULO ? `${process.env.TITULO} - ` : '';
             const header = fs.readFileSync('.assets-repo/assets/commit-header.webp');
+            const thumb = fs.readFileSync('.assets-repo/assets/commit-thumb.webp');
 
             async function enviar(embed) {
               const form = new FormData();
@@ -53,7 +54,7 @@ jobs:
                 allowed_mentions: { parse: [] },
               }));
               form.append('files[0]', new Blob([header], { type: 'image/webp' }), 'commit-header.webp');
-              form.append('files[1]', new Blob([header], { type: 'image/webp' }), 'commit-thumb.webp');
+              form.append('files[1]', new Blob([thumb], { type: 'image/webp' }), 'commit-thumb.webp');
               const resp = await fetch(process.env.WEBHOOK, {
                 method: 'POST',
                 body: form,
