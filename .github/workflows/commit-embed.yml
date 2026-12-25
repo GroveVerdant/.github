@@ -4,12 +4,10 @@ on:
   workflow_call:
     inputs:
       cor:
-        description: "Cor do embed em decimal (padrao: 11736257 = #B314C1)"
         type: number
         required: false
-        default: 11736257
+        default: 11736257 # b314c1
       titulo:
-        description: "Titulo opcional exibido antes do nome do repositorio"
         type: string
         required: false
         default: ""
@@ -37,55 +35,46 @@ jobs:
           TITULO: ${{ inputs.titulo }}
         with:
           script: |
-            const fs = require('fs');
-            const cor = Number(process.env.COR) || 11736257;
-            const branch = context.ref.replace('refs/heads/', '');
-            const branchLabel = branch.charAt(0).toUpperCase() + branch.slice(1);
-            const todos = context.payload.commits ?? [];
-            const commits = todos.slice(0, 10);
-            const prefixo = process.env.TITULO ? `${process.env.TITULO} - ` : '';
-            const header = fs.readFileSync('.assets-repo/assets/commit-header.webp');
-            const thumb = fs.readFileSync('.assets-repo/assets/commit-thumb.webp');
+            const fs = require('fs')
+            const cor = Number(process.env.COR) || 11736257
+            const branch = context.ref.replace('refs/heads/', '')
+            const tituloBranch = branch.charAt(0).toUpperCase() + branch.slice(1)
+            const pushes = context.payload.commits ?? []
+            const header = fs.readFileSync('.assets-repo/assets/commit-header.webp')
+            const thumb = fs.readFileSync('.assets-repo/assets/commit-thumb.webp')
 
             async function enviar(embed) {
-              const form = new FormData();
+              const form = new FormData()
               form.append('payload_json', JSON.stringify({
                 embeds: [embed],
                 allowed_mentions: { parse: [] },
-              }));
-              form.append('files[0]', new Blob([header], { type: 'image/webp' }), 'commit-header.webp');
-              form.append('files[1]', new Blob([thumb], { type: 'image/webp' }), 'commit-thumb.webp');
-              const resp = await fetch(process.env.WEBHOOK, {
-                method: 'POST',
-                body: form,
-              });
-              if (!resp.ok) {
-                throw new Error(`Discord ${resp.status}: ${await resp.text()}`);
-              }
+              }))
+              form.append('files[0]', new Blob([header], { type: 'image/webp' }), 'commit-header.webp')
+              form.append('files[1]', new Blob([thumb], { type: 'image/webp' }), 'commit-thumb.webp')
+              const resp = await fetch(process.env.WEBHOOK, { method: 'POST', body: form })
+              if (!resp.ok) throw new Error(`discord ${resp.status}: ${await resp.text()}`)
             }
 
-            for (const commit of commits) {
-              const sha = commit.id.slice(0, 7);
-              const autor = commit.author?.username ?? commit.author?.name ?? 'unknown';
-              const linha = (commit.message || '')
-                .split('\n')[0]
-                .replace(/[`*_~]/g, '')
-                .slice(0, 300);
-              let arquivos = 0;
+            for (const commit of pushes.slice(0, 10)) {
+              const sha = commit.id.slice(0, 7)
+              const autor = commit.author?.username ?? commit.author?.name ?? 'unknown'
+              const msg = (commit.message || '').split('\n')[0].replace(/[`*_~]/g, '').slice(0, 300)
+
+              let arquivos = 0
               try {
                 const { data } = await github.rest.repos.getCommit({
                   owner: context.repo.owner,
                   repo: context.repo.repo,
                   ref: commit.id,
-                });
-                arquivos = data.files?.length ?? data.stats?.files ?? 0;
+                })
+                arquivos = data.files?.length ?? data.stats?.files ?? 0
               } catch (e) {
-                core.warning(`Falha ao contar arquivos de ${sha}: ${e.message}`);
+                core.warning(`nao consegui contar os arquivos do ${sha}: ${e.message}`)
               }
 
-              const embed = {
-                title: `${prefixo}${context.repo.repo} - ${branchLabel}`,
-                description: `\`${sha}\` ${linha}\n`,
+              await enviar({
+                title: `${process.env.TITULO ? process.env.TITULO + ' - ' : ''}${context.repo.repo} - ${tituloBranch}`,
+                description: `\`${sha}\` ${msg}\n`,
                 color: cor,
                 fields: [
                   { name: 'Autor:', value: `[${autor}](https://github.com/${autor})`, inline: true },
@@ -104,18 +93,17 @@ jobs:
                 image: { url: 'attachment://commit-header.webp' },
                 thumbnail: { url: 'attachment://commit-thumb.webp' },
                 timestamp: commit.timestamp,
-              };
-              await enviar(embed);
+              })
             }
 
-            if (todos.length > commits.length) {
+            if (pushes.length > 10) {
               await enviar({
-                title: `${prefixo}${context.repo.repo} - ${branchLabel}`,
-                description: `… e mais ${todos.length - commits.length} commit(s) neste push.\n`,
+                title: `${context.repo.repo} - ${tituloBranch}`,
+                description: `… e mais ${pushes.length - 10} commit(s) neste push.\n`,
                 color: cor,
                 footer: { text: 'GroveVerdant · push' },
                 image: { url: 'attachment://commit-header.webp' },
                 thumbnail: { url: 'attachment://commit-thumb.webp' },
                 timestamp: new Date().toISOString(),
-              });
+              })
             }
