@@ -4,10 +4,10 @@ on:
   workflow_call:
     inputs:
       cor:
-        description: "Cor do embed em decimal (padrao: 1217590 = #129436)"
+        description: "Cor do embed em decimal (padrao: 11736257 = #B314C1)"
         type: number
         required: false
-        default: 1217590
+        default: 11736257
       titulo:
         description: "Titulo opcional exibido antes do nome do repositorio"
         type: string
@@ -38,14 +38,13 @@ jobs:
         with:
           script: |
             const fs = require('fs');
-            const cor = Number(process.env.COR) || 1217590;
+            const cor = Number(process.env.COR) || 11736257;
             const branch = context.ref.replace('refs/heads/', '');
             const branchLabel = branch.charAt(0).toUpperCase() + branch.slice(1);
             const todos = context.payload.commits ?? [];
             const commits = todos.slice(0, 10);
             const prefixo = process.env.TITULO ? `${process.env.TITULO} - ` : '';
             const header = fs.readFileSync('.assets-repo/assets/commit-header.webp');
-            const thumb = fs.readFileSync('.assets-repo/assets/commit-thumb.webp');
 
             async function enviar(embed) {
               const form = new FormData();
@@ -54,7 +53,7 @@ jobs:
                 allowed_mentions: { parse: [] },
               }));
               form.append('files[0]', new Blob([header], { type: 'image/webp' }), 'commit-header.webp');
-              form.append('files[1]', new Blob([thumb], { type: 'image/webp' }), 'commit-thumb.webp');
+              form.append('files[1]', new Blob([header], { type: 'image/webp' }), 'commit-thumb.webp');
               const resp = await fetch(process.env.WEBHOOK, {
                 method: 'POST',
                 body: form,
